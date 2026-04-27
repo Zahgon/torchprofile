@@ -9,171 +9,73 @@ if TYPE_CHECKING:
 
 def _addmm(node: Node) -> int:
     # [n, p] = aten::addmm([n, p], [n, m], [m, p], *, *)
-    n, m = node.inputs[1].shape
-    m, p = node.inputs[2].shape
-    return n * m * p
+    pass
 
 
 def _addmv(node: Node) -> int:
     # [n] = aten::addmv([n], [n, m], [m], *, *)
-    n, m = node.inputs[1].shape
-    return n * m
+    pass
 
 
 def _bmm(node: Node) -> int:
     # [b, n, p] = aten::bmm([b, n, m], [b, m, p])
-    b, n, m = node.inputs[0].shape
-    b, m, p = node.inputs[1].shape
-    return b * n * m * p
+    pass
 
 
 def _baddbmm(node: Node) -> int:
     # [b, n, p] = aten::baddbmm([b, n, p], [b, n, m], [b, m, p])
-    b, n, p = node.inputs[0].shape
-    b, n1, m = node.inputs[1].shape
-    b, m1, p1 = node.inputs[2].shape
-    assert n == n1 and m == m1 and p == p1
-    return b * n * m * p
+    pass
 
 
 def _matmul(node: Node) -> int:
-    if node.inputs[0].ndim == 1 and node.inputs[1].ndim == 1:
-        # [] = aten::matmul([n], [n])
-        n = node.inputs[0].shape[0]
-        return n
-    elif node.inputs[0].ndim == 1 and node.inputs[1].ndim == 2:
-        # [m] = aten::matmul([n], [n, m])
-        n, m = node.inputs[1].shape
-        return n * m
-    elif node.inputs[0].ndim == 2 and node.inputs[1].ndim == 1:
-        # [n] = aten::matmul([n, m], [m])
-        n, m = node.inputs[0].shape
-        return n * m
-    elif node.inputs[0].ndim == 2 and node.inputs[1].ndim == 2:
-        # [n, p] = aten::matmul([n, m], [m, p])
-        n, m = node.inputs[0].shape
-        m, p = node.inputs[1].shape
-        return n * m * p
-    elif node.inputs[0].ndim == 1:
-        # [..., m] = aten::matmul([n], [..., n, m])
-        *b, n, m = node.inputs[1].shape
-        return prod(b) * n * m
-    elif node.inputs[1].ndim == 1:
-        # [..., n] = aten::matmul([..., n, m], [m])
-        *b, n, m = node.inputs[0].shape
-        return prod(b) * n * m
-    else:
-        # [..., n, p] = aten::matmul([..., n, m], [..., m, p])
-        *b, n, p = node.outputs[0].shape
-        *_, n, m = node.inputs[0].shape
-        *_, m, p = node.inputs[1].shape
-        return prod(b) * n * m * p
+    pass
 
 
 def _mul(node: Node) -> int:
-    return prod(node.outputs[0].shape)
+    pass
 
 
 def _convolution(node: Node) -> int:
-    output_shape = node.outputs[0].shape
-    weight_shape = node.inputs[1].shape
-    if output_shape[1] == weight_shape[0]:
-        _, in_channels, *kernel_size = weight_shape
-    else:
-        in_channels, _, *kernel_size = weight_shape
-    return prod(output_shape) * in_channels * prod(kernel_size)
+    pass
 
 
 def _norm(node: Node) -> int:
-    if node.operator in ("aten::batch_norm", "aten::instance_norm"):
-        affine = node.inputs[1].shape is not None
-    elif node.operator in ("aten::layer_norm", "aten::group_norm"):
-        affine = node.inputs[2].shape is not None
-    else:
-        raise ValueError(node.operator)
-    return prod(node.outputs[0].shape) if affine else 0
+    pass
 
 
 def _avg_pool_or_mean(node: Node) -> int:
-    return prod(node.outputs[0].shape)
+    pass
 
 
 def _leaky_relu(node: Node) -> int:
-    return prod(node.outputs[0].shape)
+    pass
 
 
 def _upsample_bilinear2d(node: Node) -> int:
-    return prod(node.outputs[0].shape) * 4
+    pass
 
 
 def _lstm(node: Node) -> int:
     # input[0]: (seq_len, batch, input_size) or (batch, seq_len, input_size)
     # output[0]: (*, num_directions * hidden_size)
     # output[1] (h_n): (num_layers * num_directions, batch, hidden_size)
-    input_size = node.inputs[0].shape[-1]
-    hidden_size = node.outputs[1].shape[-1]
-    num_directions = node.outputs[0].shape[-1] // hidden_size
-    num_layers = node.outputs[1].shape[0] // num_directions
-    batch_x_seq = node.outputs[0].shape[0] * node.outputs[0].shape[1]
-
-    macs = 0
-    for layer in range(num_layers):
-        layer_input_size = input_size if layer == 0 else hidden_size * num_directions
-        # 4 gates, each: input-hidden matmul + hidden-hidden matmul
-        macs += 4 * hidden_size * (layer_input_size + hidden_size)
-
-    return batch_x_seq * num_directions * macs
+    pass
 
 
 def _einsum(node: Node) -> int:
-    equation = node.inputs[0].value
-    tensor_shapes = node.inputs[1].value
-    if not equation or not tensor_shapes or "..." in equation:
-        return 0
-
-    input_part = equation.split("->")[0]
-    input_subs = input_part.split(",")
-
-    index_sizes = {}
-    for sub, shape in zip(input_subs, tensor_shapes):
-        if shape is None:
-            return 0
-        for letter, size in zip(sub.replace(" ", ""), shape):
-            index_sizes[letter] = size
-
-    return prod(index_sizes.values())
+    pass
 
 
 def _grid_sampler(node: Node) -> int:
     # Bilinear: 4 MACs, nearest: 0, bicubic: 16 MACs per output element
-    output_size = prod(node.outputs[0].shape)
-    mode = node.inputs[2].value
-    if mode == 1:  # nearest
-        return 0
-    if mode == 2:  # bicubic
-        return output_size * 16
-    return output_size * 4  # bilinear (default)
+    pass
 
 
 def _scaled_dot_product_attention(node: Node) -> int:
     # Q: (batch, *heads, seq_q, head_dim)
     # K: (batch, *heads, seq_kv, head_dim)
     # V: (batch, *heads, seq_kv, head_dim_v)
-    q, k, v = node.inputs[0].shape, node.inputs[1].shape, node.inputs[2].shape
-
-    batch = q[0]
-    heads = prod(q[1:-2])
-    seq_q = q[-2]
-    head_dim = q[-1]
-    seq_kv = k[-2]
-    head_dim_v = v[-1]
-
-    assert batch == k[0] == v[0]
-    assert heads == prod(k[1:-2]) == prod(v[1:-2])
-    assert head_dim == k[-1] and seq_kv == v[-2]
-
-    # Q @ K^T + attn @ V
-    return batch * heads * seq_q * seq_kv * (head_dim + head_dim_v)
+    pass
 
 
 # Operator -> handler function. None means recognized but zero MACs.

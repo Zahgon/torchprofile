@@ -27,7 +27,7 @@ class Variable:
     @property
     def ndim(self) -> int:
         """Number of dimensions (only valid when *shape* is not ``None``)."""
-        return len(self.shape)
+        pass
 
     def __repr__(self) -> str:
         text = f"%{self.name}: {self.dtype}"

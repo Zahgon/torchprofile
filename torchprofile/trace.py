@@ -13,17 +13,7 @@ from .ir import Graph, Node, Variable
 
 def _flatten(inputs: Any) -> list[torch.Tensor]:
     """Recursively unpack nested lists/tuples/dicts into a flat list of tensors."""
-    queue = deque([inputs])
-    outputs: list[torch.Tensor] = []
-    while queue:
-        x = queue.popleft()
-        if isinstance(x, (list, tuple)):
-            queue.extend(x)
-        elif isinstance(x, dict):
-            queue.extend(x.values())
-        elif isinstance(x, torch.Tensor):
-            outputs.append(x)
-    return outputs
+    pass
 
 
 class _Flatten(nn.Module):
@@ -32,7 +22,7 @@ class _Flatten(nn.Module):
         self.model = model
 
     def forward(self, *args: Any, **kwargs: Any) -> list[torch.Tensor]:
-        return _flatten(self.model(*args, **kwargs))
+        pass
 
 
 def _extract_value(v: Any) -> Any:
